@@ -199,6 +199,24 @@
     return { S, modes, gov, NbRd, NcRd, McRd, MzRd, dMz, uSec, uBuck, u: Math.max(uSec, uBuck) };
   }
 
+  /* abolladura del alma por carga concentrada o reacción, alma única sin rigidizar
+     EN 1993-1-3 §6.1.7.2, ec. (6.16a)–(6.16e); φ = 90° (k3 = 1).
+     end = true: apoyo a menos de 1,5·hw del extremo libre (apoyo extremo). */
+  function crippling(p, fy, ss, rt, gM1, end) {
+    const g = geom(p), t = g.t, hw = g.h, ht = hw / t, st = ss / t;
+    const k = fy / 228, k1 = 1.33 - 0.33 * k, k2 = Math.min(1, Math.max(0.5, 1.15 - 0.15 * rt)), k3 = 1;
+    const k4 = 1.22 - 0.22 * k, k5 = Math.min(1, 1.06 - 0.06 * rt);
+    let R, eq;
+    if (end) {
+      if (g.lip) { R = k1 * k2 * k3 * (9.04 - ht / 60) * (1 + 0.01 * st); eq = '6.16a'; }
+      else if (st <= 60) { R = k1 * k2 * k3 * (5.92 - ht / 132) * (1 + 0.01 * st); eq = '6.16b'; }
+      else { R = k1 * k2 * k3 * (5.92 - ht / 132) * (0.71 + 0.015 * st); eq = '6.16c'; }
+    } else if (st <= 60) { R = k3 * k4 * k5 * (14.7 - ht / 49.5) * (1 + 0.007 * st); eq = '6.16d'; }
+    else { R = k3 * k4 * k5 * (14.7 - ht / 49.5) * (0.75 + 0.011 * st); eq = '6.16e'; }
+    R = Math.max(0, R) * t * t * fy / gM1;
+    return { R, eq, ht, st, k1, k2, k3, k4, k5, valid: ht <= 200 && rt <= 6 };
+  }
+
   /* viga biapoyada con carga uniforme: forjado o dintel (n perfiles iguales) */
   function beam(o) {
     const S = analyze(o.p, o.fy), n = o.n || 1, L = o.L;
@@ -212,15 +230,20 @@
       lt = { Mcr, l, chi: c }; MbRd = c * S.bend.W * o.fy / o.gM1;
     }
     const VRd = n * S.sh.V / o.gM0;
+    let wc = null, uW = 0;
+    if (o.ss > 0 && !o.stiff) {
+      wc = crippling(o.p, o.fy, o.ss, o.rt || 2, o.gM1, true);
+      wc.Rd = n * wc.R; uW = wc.valid ? V / wc.Rd : Infinity;
+    }
     const I = n * S.bend.Iy;
     const dTot = 5 * o.qk * L ** 4 / (384 * E * I), dQ = 5 * o.qQk * L ** 4 / (384 * E * I);
     const lim = L / o.lim;
     let f1 = null;
     if (o.qm) { const m = o.qm * 1000 / 9.81; f1 = Math.PI / 2 * Math.sqrt(E * 1e6 * I * 1e-12 / (m * (L / 1000) ** 4)); }
     const uM = M / MbRd, uV = V / VRd, uD = dTot / lim;
-    return { S, n, M, V, McRd, MbRd, lt, VRd, I, dTot, dQ, lim, f1, uM, uV, uD, u: Math.max(uM, uV, uD) };
+    return { S, n, M, V, McRd, MbRd, lt, VRd, wc, I, dTot, dQ, lim, f1, uM, uV, uD, uW, u: Math.max(uM, uV, uD, uW) };
   }
 
-  const api = { E, G, NU, RHO, STEELS, catalog, name, geom, nodes, props, gross, effComp, effBend, shear, analyze, stud, beam, chi, distortional };
+  const api = { E, G, NU, RHO, STEELS, catalog, name, geom, nodes, props, gross, effComp, effBend, shear, analyze, stud, beam, crippling, chi, distortional };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SF = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

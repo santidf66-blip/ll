@@ -5,10 +5,10 @@ const KEY = 'steelframe-v1';
 const DEF = {
   wall: { L: 6000, H: 2700, s: 400, stud: 'C 90×40×12×1,2', track: 'U 92×35×1,2', rows: 1, corner: true },
   ops: [{ t: 'P', x: 600, w: 900, h: 2100, sill: 0 }, { t: 'V', x: 2500, w: 1500, h: 1200, sill: 900 }, { t: 'V', x: 4700, w: 700, h: 1000, sill: 1100 }],
-  mat: { steel: 'S280GD', gM0: 1.05, gM1: 1.05 },
+  mat: { steel: 'S280GD', gM0: 1.05, gM1: 1.05, rt: 2 },
   ld: { G: 4.0, Q: 3.0, S: 0.6, gw: 0.5, qb: 0.45, ce: 2.0, cp: 1.0, lim: 300 },
-  head: { p: 'C 150×40×12×1,2', n: 2, lim: 300 },
-  joist: { p: 'C 200×40×12×1,5', L: 4000, s: 400, G: 2.0, Q: 2.0, n: 1, br: true, Lb: 1200, lim: 300 },
+  head: { p: 'C 150×40×12×1,5', n: 2, lim: 300, stiff: false },
+  joist: { p: 'C 200×40×12×1,5', L: 4000, s: 400, G: 2.0, Q: 2.0, n: 1, br: true, Lb: 1200, lim: 300, ss: 90, stiff: false },
   custom: [], sel: 'C 90×40×12×1,2', secMode: 'comp', catType: 'C'
 };
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -139,12 +139,12 @@ function header(p, n, lay) {
   if (!o) return null;
   const ld = S.ld, Gh = ld.G + ld.gw * (lay.H - o.top) / 1000, L = o.w + lay.B;
   const qd = Math.max(1.35 * Gh + 1.5 * ld.Q + 0.75 * ld.S, 1.35 * Gh + 1.05 * ld.Q + 1.5 * ld.S);
-  const r = SF.beam({ p, n, fy: fyOf(), gM0: S.mat.gM0, gM1: S.mat.gM1, L, qd, qk: Gh + ld.Q + ld.S, qQk: ld.Q + ld.S, lim: S.head.lim, Lb: 0 });
+  const r = SF.beam({ p, n, fy: fyOf(), gM0: S.mat.gM0, gM1: S.mat.gM1, L, qd, qk: Gh + ld.Q + ld.S, qQk: ld.Q + ld.S, lim: S.head.lim, Lb: 0, ss: lay.B, rt: S.mat.rt, stiff: !!S.head.stiff });
   return Object.assign(r, { op: o, L, qd, p });
 }
 function joist(p) {
   const j = S.joist, s = j.s / 1000;
-  const r = SF.beam({ p, n: +j.n, fy: fyOf(), gM0: S.mat.gM0, gM1: S.mat.gM1, L: +j.L, qd: (1.35 * j.G + 1.5 * j.Q) * s, qk: (j.G + j.Q) * s, qQk: j.Q * s, qm: (j.G + 0.3 * j.Q) * s, lim: j.lim, Lb: j.br ? 0 : +j.Lb });
+  const r = SF.beam({ p, n: +j.n, fy: fyOf(), gM0: S.mat.gM0, gM1: S.mat.gM1, L: +j.L, qd: (1.35 * j.G + 1.5 * j.Q) * s, qk: (j.G + j.Q) * s, qQk: j.Q * s, qm: (j.G + 0.3 * j.Q) * s, lim: j.lim, Lb: j.br ? 0 : +j.Lb, ss: +j.ss, rt: S.mat.rt, stiff: !!j.stiff });
   return Object.assign(r, { p, qd: (1.35 * j.G + 1.5 * j.Q) * s });
 }
 function calcAll(lay) {
@@ -260,7 +260,7 @@ function wallCard(t, r, sub) {
 function beamCard(t, r, sub, extra) {
   const A = r.S;
   return `<article class="card"><h3>${t} ${verdict(r.u)}</h3><p class="sub">${sub}</p>` +
-    bar('Flexión', r.uM) + bar('Cortante', r.uV) + bar('Flecha', r.uD) + (extra || '') +
+    bar('Flexión', r.uM) + bar('Cortante', r.uV) + bar('Flecha', r.uD) + (r.wc ? (r.wc.valid ? bar('Abolladura alma', r.uW) : `<p class="warn">Abolladura del alma: fuera del ámbito de la ec. ${r.wc.eq} (h<sub>w</sub>/t = ${nf(r.wc.ht, 0)} &gt; 200 o r/t &gt; 6). Dispón rigidizador en apoyos.</p>`) : '<p class="note">Abolladura del alma: rigidizador en apoyos, no se comprueba.</p>') + (extra || '') +
     `<details><summary>Ver cálculo</summary>${kv([
       ['q<sub>Ed</sub>', nf(r.qd, 2) + ' kN/m'], ['M<sub>Ed</sub> / V<sub>Ed</sub>', nf(r.M / 1e6, 2) + ' kNm / ' + nf(r.V / 1000, 2) + ' kN'],
       ['W<sub>eff,y</sub> × n', nf(A.bend.W / 1000, 2) + ' cm³ × ' + r.n], ['ρ alma (ψ = ' + nf(A.bend.psi, 2) + ')', nf(A.bend.rho, 3)],
@@ -268,6 +268,7 @@ function beamCard(t, r, sub, extra) {
       ['M<sub>c,Rd</sub>', nf(r.McRd / 1e6, 2) + ' kNm'],
       ...(r.lt ? [['M<sub>cr</sub> vuelco', nf(r.lt.Mcr / 1e6, 2) + ' kNm · χ<sub>LT</sub> ' + nf(r.lt.chi, 3)], ['M<sub>b,Rd</sub>', nf(r.MbRd / 1e6, 2) + ' kNm']] : []),
       ['λ̄<sub>w</sub> · f<sub>bv</sub>', nf(A.sh.lw, 2) + ' · ' + nf(A.sh.fbv, 0) + ' MPa'], ['V<sub>b,Rd</sub>', nf(r.VRd / 1000, 2) + ' kN'],
+      ...(r.wc ? [['Abolladura alma, ec. ' + r.wc.eq, `h<sub>w</sub>/t ${nf(r.wc.ht, 1)} · s<sub>s</sub>/t ${nf(r.wc.st, 1)}`], ['k<sub>1</sub> · k<sub>2</sub> · k<sub>3</sub>', nf(r.wc.k1, 3) + ' · ' + nf(r.wc.k2, 3) + ' · ' + nf(r.wc.k3, 2)], ['R<sub>w,Rd</sub> × n / R<sub>Ed</sub>', nf(r.wc.Rd / 1000, 2) + ' / ' + nf(r.V / 1000, 2) + ' kN']] : []),
       ['I<sub>eff</sub> × n', nf(r.I / 1e4, 1) + ' cm⁴'], ['Flecha total / límite', nf(r.dTot, 1) + ' / ' + nf(r.lim, 1) + ' mm'], ['Flecha sobrecarga', nf(r.dQ, 1) + ' mm'],
       ...(r.f1 ? [['Frecuencia propia', nf(r.f1, 1) + ' Hz (recomendable ≥ 8)']] : [])])}</details></article>`;
 }
@@ -300,7 +301,7 @@ function report(c) {
   L.push('COMPROBACIONES (aprovechamiento)');
   const w = (n, r) => L.push(`  ${n.padEnd(10)} ${f2(r.uT)}  ${r.uT <= 1 ? 'CUMPLE' : 'NO CUMPLE'}  NEd ${f2(r.N / 1000)} kN, MEd ${nf(r.My / 1e6, 3)} kNm (${r.c.n}); Nb,Rd ${f2(r.NbRd / 1000)} kN [${r.gov.n.toLowerCase()}], Mc,Rd ${nf(r.McRd / 1e6, 3)} kNm; flecha ${nf(r.dW, 1)}/${nf(r.dl, 1)} mm`);
   w('Montante', c.stud); if (c.jamb) w('Jambas', c.jamb);
-  const b = (n, r) => L.push(`  ${n.padEnd(10)} ${f2(r.u)}  ${r.u <= 1 ? 'CUMPLE' : 'NO CUMPLE'}  ${r.n}×${r.p.id}, L ${nf(r.S && (n === 'Dintel' ? c.head.L : S.joist.L))} mm; MEd ${f2(r.M / 1e6)} / Mb,Rd ${f2(r.MbRd / 1e6)} kNm; VEd ${f2(r.V / 1000)} / Vb,Rd ${f2(r.VRd / 1000)} kN; flecha ${nf(r.dTot, 1)}/${nf(r.lim, 1)} mm${r.f1 ? '; f1 ' + nf(r.f1, 1) + ' Hz' : ''}`);
+  const b = (n, r) => L.push(`  ${n.padEnd(10)} ${f2(r.u)}  ${r.u <= 1 ? 'CUMPLE' : 'NO CUMPLE'}  ${r.n}×${r.p.id}, L ${nf(r.S && (n === 'Dintel' ? c.head.L : S.joist.L))} mm; MEd ${f2(r.M / 1e6)} / Mb,Rd ${f2(r.MbRd / 1e6)} kNm; VEd ${f2(r.V / 1000)} / Vb,Rd ${f2(r.VRd / 1000)} kN; flecha ${nf(r.dTot, 1)}/${nf(r.lim, 1)} mm; ${r.wc ? (r.wc.valid ? `apoyo Rw,Rd ${f2(r.wc.Rd / 1000)} kN (ec. ${r.wc.eq}, ss ${nf(r.wc.st * r.p.t)} mm)` : 'abolladura del alma fuera de ámbito') : 'rigidizador de alma en apoyos'}${r.f1 ? '; f1 ' + nf(r.f1, 1) + ' Hz' : ''}`);
   if (c.head) b('Dintel', c.head); b('Vigueta', c.joist);
   L.push('', 'Bases: EN 1993-1-3, EN 1993-1-5, CTE DB-SE y DB-SE-AE. Predimensionado: debe revisarlo un técnico competente.');
   return L.join('\n');
@@ -327,7 +328,7 @@ function render() {
 }
 function syncInputs() {
   for (const el of $$('[data-k]')) { const v = get(S, el.dataset.k); if (el.type === 'checkbox') el.checked = !!v; else el.value = v; }
-  $('#j-Lb').disabled = !!S.joist.br;
+  $('#j-Lb').disabled = !!S.joist.br; $('#j-ss').disabled = !!S.joist.stiff;
 }
 
 /* ---------- eventos ---------- */
@@ -339,6 +340,7 @@ document.addEventListener('input', e => {
     set(S, el.dataset.k, v);
     if (el.dataset.k === 'wall.stud') { const u = matchTrack(P(v)); if (u) { S.wall.track = u.id; $('#w-track').value = u.id; } }
     if (el.dataset.k === 'joist.br') $('#j-Lb').disabled = !!v;
+    if (el.dataset.k === 'joist.stiff') $('#j-ss').disabled = !!v;
     render();
   } else if (el.dataset.op) {
     const o = S.ops[+el.dataset.op], f = el.dataset.f;

@@ -46,7 +46,7 @@ Los datos de partida están en `forjado/datos.py`.
 App web sin dependencias (abrir `steel_frame/index.html` en el navegador):
 
 - **Modulación**: alzado a escala del panel con montantes, jambas, dinteles, montantes cortos, antepechos y bloqueos; despiece con cortes, metros y kg por perfil; placas y tornillería estimadas.
-- **Cálculo** (EN 1993-1-3 / 1-5, CTE DB-SE-AE): montantes y jambas a compresión + viento (secciones eficaces, abolladura distorsional, pandeo por flexión, torsión y flexo-torsión), dinteles y viguetas de forjado (flexión, vuelco, cortante, flecha, frecuencia propia). Botón para optimizar perfiles e informe copiable.
+- **Cálculo** (EN 1993-1-3 / 1-5, CTE DB-SE-AE): montantes y jambas a compresión + viento (secciones eficaces, abolladura distorsional, pandeo por flexión, torsión y flexo-torsión), dinteles y viguetas de forjado (flexión, vuelco, cortante, abolladura del alma en apoyos, flecha, frecuencia propia). Botón para optimizar perfiles e informe copiable.
 - **Perfiles**: catálogo C/U con propiedades brutas y eficaces, dibujo de la sección eficaz y perfiles propios.
 
 `node steel_frame/test_engine.js` contrasta las propiedades de sección con las fórmulas cerradas.

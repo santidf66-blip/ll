@@ -162,6 +162,7 @@ dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
         <label class="f">Acero<div><select id="m-steel" data-k="mat.steel"><option>S280GD</option><option>S320GD</option><option>S350GD</option><option>S390GD</option><option>S450GD</option></select></div></label>
         <label class="f">γM0<div><input id="m-g0" data-k="mat.gM0" type="number" step="0.05" min="1"></div></label>
         <label class="f">γM1<div><input id="m-g1" data-k="mat.gM1" type="number" step="0.05" min="1"></div></label>
+        <label class="f">Radio interior r/t<div><input id="m-rt" data-k="mat.rt" type="number" step="0.5" min="0.5" max="6"></div></label>
       </div></fieldset>
       <fieldset><legend>Cargas en coronación del muro (características)</legend><div class="grid">
         <label class="f">Permanente G<div><input id="l-G" data-k="ld.G" type="number" step="0.1" min="0"><i>kN/m</i></div></label>
@@ -180,6 +181,7 @@ dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
         <label class="f wide">Perfil<div><select id="h-p" data-k="head.p" class="pC"></select></div></label>
         <label class="f">Perfiles<div><select id="h-n" data-k="head.n" data-num><option value="1">1</option><option value="2">2 (cajón)</option><option value="3">3</option></select></div></label>
         <label class="f">Flecha<div><select id="h-lim" data-k="head.lim" data-num><option value="300">L/300</option><option value="400">L/400</option><option value="500">L/500</option></select></div></label>
+        <label class="chk wide"><input id="h-stiff" type="checkbox" data-k="head.stiff">Rigidizador de alma en apoyos (no se comprueba abolladura)</label>
       </div></fieldset>
       <fieldset><legend>Forjado (viguetas)</legend><div class="grid">
         <label class="f wide">Perfil<div><select id="j-p" data-k="joist.p" class="pC"></select></div></label>
@@ -191,6 +193,8 @@ dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
         <label class="f">Flecha<div><select id="j-lim" data-k="joist.lim" data-num><option value="300">L/300</option><option value="400">L/400</option><option value="500">L/500</option></select></div></label>
         <label class="chk wide"><input id="j-br" type="checkbox" data-k="joist.br">Ala comprimida arriostrada por el tablero</label>
         <label class="f">Entre arriostramientos<div><input id="j-Lb" data-k="joist.Lb" type="number" step="50" min="300"><i>mm</i></div></label>
+        <label class="f"><span>Longitud de apoyo s<sub>s</sub></span><div><input id="j-ss" data-k="joist.ss" type="number" step="5" min="10"><i>mm</i></div></label>
+        <label class="chk wide"><input id="j-stiff" type="checkbox" data-k="joist.stiff">Rigidizador de alma en apoyos (no se comprueba abolladura)</label>
       </div></fieldset>
       <div class="btns"><button type="button" class="pri" id="optAll">Optimizar perfiles</button><button type="button" id="reset">Valores de ejemplo</button></div>
       <p class="note">Optimizar elige, para cada elemento, el perfil C más ligero del catálogo que cumple todas sus comprobaciones.</p>
@@ -201,7 +205,7 @@ dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
     <h2>Informe</h2>
     <div class="btns"><button type="button" id="copy">Copiar informe</button><span id="copyMsg" class="note" style="align-self:center"></span></div>
     <pre id="rep"></pre>
-    <p class="note">Bases: EN 1993-1-3 y EN 1993-1-5 para secciones eficaces, abolladura distorsional y pandeo de perfiles conformados en frío; CTE DB-SE y DB-SE-AE para acciones y combinaciones. Esquinas redondeadas despreciadas, una iteración en la abolladura distorsional, curva de pandeo b. Se supone rigidizador de alma en los apoyos de las viguetas (sin comprobación de abolladura local del alma) y uniones atornilladas no comprobadas. Herramienta de predimensionado: el proyecto debe revisarlo y firmarlo un técnico competente.</p>
+    <p class="note">Bases: EN 1993-1-3 y EN 1993-1-5 para secciones eficaces, abolladura distorsional y pandeo de perfiles conformados en frío; CTE DB-SE y DB-SE-AE para acciones y combinaciones. Esquinas redondeadas despreciadas, una iteración en la abolladura distorsional, curva de pandeo b. Abolladura del alma en apoyos de viguetas y dinteles según EN 1993-1-3 §6.1.7.2 (apoyo extremo, alma a 90°; en el dintel s<sub>s</sub> = ala de la jamba de apoyo). Uniones atornilladas no comprobadas. Herramienta de predimensionado: el proyecto debe revisarlo y firmarlo un técnico competente.</p>
   </div>
 </section>
 
