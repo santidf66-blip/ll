@@ -47,6 +47,7 @@ App web sin dependencias (abrir `steel_frame/index.html` en el navegador):
 
 - **Modulación**: alzado a escala del panel con montantes, jambas, dinteles, montantes cortos, antepechos y bloqueos; despiece con cortes, metros y kg por perfil; placas y tornillería estimadas.
 - **Cálculo** (EN 1993-1-3 / 1-5, CTE DB-SE-AE): montantes y jambas a compresión + viento (secciones eficaces, abolladura distorsional, pandeo por flexión, torsión y flexo-torsión), dinteles y viguetas de forjado (flexión, vuelco, cortante, abolladura del alma en apoyos, flecha, frecuencia propia). Botón para optimizar perfiles e informe copiable.
+- **Edificio 3D**: planta de muros por ejes con sus huecos, de 1 a 4 plantas. Genera los muros de cada planta (encuentros de esquina y en T), los forjados y la cubierta con viguetas, y hace la bajada de cargas por ancho tributario. Comprueba montantes, jambas y dinteles de cada muro en cada planta y las viguetas de cada nivel. Visor 3D (three.js desde cdnjs) con color por pieza o por aprovechamiento, despiece del edificio y optimización de perfiles.
 - **Perfiles**: catálogo C/U con propiedades brutas y eficaces, dibujo de la sección eficaz y perfiles propios.
 
 `node steel_frame/test_engine.js` contrasta las propiedades de sección con las fórmulas cerradas.

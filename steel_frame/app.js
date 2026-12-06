@@ -9,11 +9,24 @@ const DEF = {
   ld: { G: 4.0, Q: 3.0, S: 0.6, gw: 0.5, qb: 0.45, ce: 2.0, cp: 1.0, lim: 300 },
   head: { p: 'C 150×40×12×1,5', n: 2, lim: 300, stiff: false },
   joist: { p: 'C 200×40×12×1,5', L: 4000, s: 400, G: 2.0, Q: 2.0, n: 1, br: true, Lb: 1200, lim: 300, ss: 90, stiff: false },
+  bld: {
+    n: 2, H: 2700, s: 400, rows: 1, stud: 'C 100×40×12×1,2', track: 'U 102×35×1,2', head: 'C 150×40×12×2,5', jp: 'C 200×40×12×1,5', jdir: 'y', js: 400,
+    Gf: 2.0, Qf: 2.0, Gr: 1.5, Qr: 1.0, Sr: 0.6, sel: 0, view: 'mat', show: 'all', osb: true, gap: false,
+    walls: [
+      { x1: 0, y1: 0, x2: 10000, y2: 0, ops: [{ t: 'P', x: 1000, w: 1000, h: 2100, sill: 0 }, { t: 'V', x: 3800, w: 1500, h: 1200, sill: 900 }, { t: 'V', x: 7200, w: 1500, h: 1200, sill: 900 }] },
+      { x1: 10000, y1: 0, x2: 10000, y2: 8000, ops: [{ t: 'V', x: 2500, w: 1200, h: 1200, sill: 900 }, { t: 'V', x: 5500, w: 1000, h: 1000, sill: 1100 }] },
+      { x1: 10000, y1: 8000, x2: 0, y2: 8000, ops: [{ t: 'V', x: 1500, w: 1800, h: 1200, sill: 900 }, { t: 'V', x: 5000, w: 1000, h: 1000, sill: 1100 }, { t: 'V', x: 7500, w: 900, h: 1200, sill: 900 }] },
+      { x1: 0, y1: 8000, x2: 0, y2: 0, ops: [{ t: 'V', x: 3000, w: 1200, h: 1200, sill: 900 }] },
+      { x1: 0, y1: 4000, x2: 10000, y2: 4000, ops: [{ t: 'P', x: 2000, w: 900, h: 2100, sill: 0 }, { t: 'P', x: 6500, w: 900, h: 2100, sill: 0 }] },
+      { x1: 5000, y1: 0, x2: 5000, y2: 4000, ops: [{ t: 'P', x: 1500, w: 800, h: 2100, sill: 0 }] }
+    ]
+  },
   custom: [], sel: 'C 90×40×12×1,2', secMode: 'comp', catType: 'C'
 };
 const clone = o => JSON.parse(JSON.stringify(o));
 let S = clone(DEF);
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.wall) for (const k in DEF) S[k] = Array.isArray(DEF[k]) ? (s[k] || DEF[k]) : (typeof DEF[k] === 'object' ? Object.assign({}, DEF[k], s[k]) : (s[k] ?? DEF[k])); } catch (e) { }
+S = clone(S);
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } };
 
 const nf = (v, d = 0) => Number(v).toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: Math.abs(v) >= 10000 });
@@ -39,12 +52,13 @@ function matchTrack(st) {
 }
 
 /* ---------- modulación ---------- */
-function layout() {
-  const w = S.wall, L = +w.L, H = +w.H, s = +w.s, st = P(w.stud), tr = P(w.track), hd = P(S.head.p);
+const panelCfg = () => ({ L: S.wall.L, H: S.wall.H, s: S.wall.s, stud: S.wall.stud, track: S.wall.track, head: S.head.p, hn: S.head.n, rows: S.wall.rows, corner: S.wall.corner, ops: S.ops });
+function layout(w = panelCfg()) {
+  const L = +w.L, H = +w.H, s = +w.s, st = P(w.stud), tr = P(w.track), hd = P(w.head);
   const B = st.B, tt = tr.t, th = tr.B, hdH = hd.H, warn = [], M = [];
   const studLen = H - 2 * tt;
   let vi = 0, pi = 0;
-  const ops = S.ops.map(o => Object.assign({}, o, { name: o.t === 'P' ? 'P' + (++pi) : 'V' + (++vi), sill: o.t === 'P' ? 0 : +o.sill, x: +o.x, w: +o.w, h: +o.h }))
+  const ops = w.ops.map(o => Object.assign({}, o, { name: o.t === 'P' ? 'P' + (++pi) : 'V' + (++vi), sill: o.t === 'P' ? 0 : +o.sill, x: +o.x, w: +o.w, h: +o.h }))
     .map(o => Object.assign(o, { z0: o.x - 2 * B, z1: o.x + o.w + 2 * B, top: o.sill + o.h }));
   const sorted = [...ops].sort((a, b) => a.x - b.x);
   const endZone = w.corner ? 2 * B : B;
@@ -73,7 +87,7 @@ function layout() {
     add('Jamba', st.id, o.x + o.w + B, o.x + o.w + 2 * B, 0, H, studLen, o.name);
     add('Jamba de apoyo', st.id, o.x - B, o.x, 0, o.top, o.top - tt, o.name);
     add('Jamba de apoyo', st.id, o.x + o.w, o.x + o.w + B, 0, o.top, o.top - tt, o.name);
-    for (let i = 0; i < S.head.n; i++) add('Dintel', hd.id, o.x - B, o.x + o.w + B, o.top, o.top + hdH, o.w + 2 * B, o.name);
+    for (let i = 0; i < w.hn; i++) add('Dintel', hd.id, o.x - B, o.x + o.w + B, o.top, o.top + hdH, o.w + 2 * B, o.name);
     if (o.t === 'V') add('Canal de antepecho', tr.id, o.x, o.x + o.w, o.sill - th, o.sill, o.w, o.name);
     for (const c of pos) {
       if (c - B / 2 < o.x || c + B / 2 > o.x + o.w) continue;
@@ -116,9 +130,11 @@ const COMB = [
   { n: '1,35G + 1,5S + 1,05Q + 0,9W', g: 1.35, q: 1.05, s: 1.5, w: 0.9 },
   { n: '0,8G + 1,5W', g: 0.8, q: 0, s: 0, w: 1.5 }
 ];
-function wallMember(p, trib, n, lay) {
-  const ld = S.ld, H = lay.H, fy = fyOf(), qe = ld.qb * ld.ce * ld.cp;
-  const Lz = H / (S.wall.rows + 1), Gl = ld.G + ld.gw * H / 2000;
+/* o: cargas lineales en coronación {G,Q,S} (kN/m), qe (kN/m²) y filas de bloqueo; por defecto, las de la pestaña Cálculo */
+const qeOf = () => S.ld.qb * S.ld.ce * S.ld.cp;
+function wallMember(p, trib, n, lay, o = {}) {
+  const ld = Object.assign({ G: S.ld.G, Q: S.ld.Q, S: S.ld.S }, o), H = lay.H, fy = fyOf(), qe = o.qe ?? qeOf();
+  const Lz = H / ((o.rows ?? S.wall.rows) + 1), Gl = ld.G + S.ld.gw * H / 2000;
   let best = null;
   for (const c of COMB) {
     const N = (c.g * Gl + c.q * ld.Q + c.s * ld.S) * trib / n, My = c.w * qe * 1e-3 * trib * H * H / 8 / n;
@@ -126,18 +142,18 @@ function wallMember(p, trib, n, lay) {
     r.N = N; r.My = My; r.c = c;
     if (!best || r.u > best.u) best = r;
   }
-  const S0 = SF.analyze(p, fy), dW = 5 * qe * 1e-3 * trib / n * H ** 4 / (384 * SF.E * S0.bend.Iy), dl = H / ld.lim;
+  const S0 = SF.analyze(p, fy), dW = 5 * qe * 1e-3 * trib / n * H ** 4 / (384 * SF.E * S0.bend.Iy), dl = H / S.ld.lim;
   return Object.assign(best, { trib, n, Lz, qe, dW, dl, uD: dW / dl, uT: Math.max(best.u, dW / dl), p });
 }
-function jambs(p, lay) {
+function jambs(p, lay, ov) {
   let w = null;
-  for (const o of lay.ops) { const r = wallMember(p, o.w / 2 + lay.s / 2, 2, lay); r.op = o; if (!w || r.uT > w.uT) w = r; }
+  for (const o of lay.ops) { const r = wallMember(p, o.w / 2 + lay.s / 2, 2, lay, ov); r.op = o; if (!w || r.uT > w.uT) w = r; }
   return w;
 }
-function header(p, n, lay) {
+function header(p, n, lay, ov) {
   const o = lay.ops.reduce((a, b) => (!a || b.w > a.w ? b : a), null);
   if (!o) return null;
-  const ld = S.ld, Gh = ld.G + ld.gw * (lay.H - o.top) / 1000, L = o.w + lay.B;
+  const ld = Object.assign({ G: S.ld.G, Q: S.ld.Q, S: S.ld.S, gw: S.ld.gw }, ov), Gh = ld.G + ld.gw * (lay.H - o.top) / 1000, L = o.w + lay.B;
   const qd = Math.max(1.35 * Gh + 1.5 * ld.Q + 0.75 * ld.S, 1.35 * Gh + 1.05 * ld.Q + 1.5 * ld.S);
   const r = SF.beam({ p, n, fy: fyOf(), gM0: S.mat.gM0, gM1: S.mat.gM1, L, qd, qk: Gh + ld.Q + ld.S, qQk: ld.Q + ld.S, lim: S.head.lim, Lb: 0, ss: lay.B, rt: S.mat.rt, stiff: !!S.head.stiff });
   return Object.assign(r, { op: o, L, qd, p });
@@ -324,9 +340,10 @@ function renderProf() {
 }
 function render() {
   LAY = layout(); CALC = calcAll(LAY);
-  renderMod(LAY); drawElev(); renderCalc(CALC); renderProf(); save();
+  renderMod(LAY); drawElev(); renderCalc(CALC); renderProf(); for (const f of HOOKS) f(); save();
 }
 function syncInputs() {
+  for (const f of SYNC) f();
   for (const el of $$('[data-k]')) { const v = get(S, el.dataset.k); if (el.type === 'checkbox') el.checked = !!v; else el.value = v; }
   $('#j-Lb').disabled = !!S.joist.br; $('#j-ss').disabled = !!S.joist.stiff;
 }
@@ -383,12 +400,16 @@ $('#copy').onclick = async () => {
   catch (e) { const r = document.createRange(); r.selectNodeContents($('#rep')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); msg.textContent = 'Texto seleccionado: pulsa Ctrl+C.'; }
 };
 function route() {
-  const v = ['modulacion', 'calculo', 'perfiles'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'modulacion';
+  const v = ['modulacion', 'calculo', 'edificio', 'perfiles'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'modulacion';
   for (const s of $$('.view')) s.classList.toggle('on', s.id === 'v-' + v);
   for (const a of $$('.tabs a')) a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + v);
   drawElev(); drawSec();
 }
 window.addEventListener('hashchange', route);
 
-loadProfiles(); syncInputs(); renderOps(); render(); route();
+const HOOKS = [], SYNC = [];
+window.SFAPP = { get S() { return S; }, set S(v) { S = v; }, DEF, P, profiles: () => PROF, layout, wallMember, jambs, header, fyOf, qeOf, matchTrack, nf, esc, render, save, sync: () => syncInputs(), HOOKS, SYNC, $, $$ };
+loadProfiles(); syncInputs(); renderOps(); render(); 
+document.dispatchEvent(new Event('sfapp-ready'));
+route();
 }

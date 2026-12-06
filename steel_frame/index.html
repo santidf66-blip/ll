@@ -31,6 +31,7 @@ h3{font-size:18px;margin:22px 0 8px}
 .tabs a[aria-current]{background:var(--ink);color:var(--bg)}
 .tabs a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 .view{display:none}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .view.on{display:block}
 .pic{background:var(--soft);border-bottom:1px solid var(--rule)}
 .fig{position:relative;min-height:340px}
@@ -104,6 +105,22 @@ pre{background:var(--soft);border:1px solid var(--rule);padding:14px;overflow-x:
 dl{display:grid;grid-template-columns:auto auto;gap:2px 16px;font-size:14px;margin:10px 0}
 dt{color:var(--mut)}
 dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+#v3{height:clamp(360px,56vw,620px);background:var(--soft)}
+#v3 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline:none}
+#v3 canvas:focus-visible{outline:3px solid var(--y);outline-offset:-3px}
+#v3msg{position:absolute;left:16px;top:16px;max-width:40ch;color:var(--mut)}
+.tools{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:14px 0 10px}
+.tools .f>div{min-width:200px}
+.legend{position:absolute;right:12px;bottom:12px;background:var(--bg);border:1px solid var(--rule);padding:8px 10px;font-size:13px;width:min(260px,70%)}
+.legend i{display:block;height:10px;margin:4px 0;background:linear-gradient(90deg,#c8cdd2 0%,#b8c4a0 40%,#ffde00 64%,#ff8c00 80%,#c8141c 80.5%)}
+.legend span{display:flex;justify-content:space-between}
+#planFig{height:clamp(260px,32vw,380px);background:var(--soft);border:1px solid var(--rule)}
+#planSvg text{stroke:var(--soft)}
+#walls input,#bops input,#bops select{font:inherit;font-size:16px;width:100%;min-width:64px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);padding:6px;min-height:40px}
+#walls td,#bops td{padding:4px}
+#walls button,#bops button{min-height:40px;padding:4px 10px}
+#walls tr.sel td{background:var(--y);color:#111}
+td.no{color:var(--bad);font-weight:700}
 @media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){#elev{height:230px;min-height:0}table{font-size:13px}th,td{padding:5px 4px}.top{position:static}.tabs a{padding:8px 12px}.bar{grid-template-columns:7em minmax(0,1fr) 3em}}
 @media(prefers-reduced-motion:no-preference){.bar .tr i{transition:width .35s ease}}
@@ -112,7 +129,7 @@ dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 <body>
 <header class="top">
   <div><h1>Steel Frame</h1><p>Modulación de muros y cálculo de perfiles conformados en frío</p></div>
-  <nav class="tabs" aria-label="Secciones"><a href="#modulacion">Modulación</a><a href="#calculo">Cálculo</a><a href="#perfiles">Perfiles</a></nav>
+  <nav class="tabs" aria-label="Secciones"><a href="#modulacion">Modulación</a><a href="#calculo">Cálculo</a><a href="#edificio">Edificio 3D</a><a href="#perfiles">Perfiles</a></nav>
 </header>
 
 <main>
@@ -209,6 +226,69 @@ dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
   </div>
 </section>
 
+<section class="view" id="v-edificio">
+  <div class="band pic">
+    <h2 id="bTitle">Edificio</h2>
+    <div class="tools">
+      <div class="seg" role="group" aria-label="Color del modelo"><button type="button" id="bvMat" aria-pressed="true">Por pieza</button><button type="button" id="bvUtil" aria-pressed="false">Por aprovechamiento</button></div>
+      <label class="f"><span class="vh">Plantas visibles</span><div><select id="b-show"></select></div></label>
+      <label class="chk"><input id="b-osb" type="checkbox" data-k="bld.osb">Tableros de forjado</label>
+      <label class="chk"><input id="b-gap" type="checkbox" data-k="bld.gap">Separar plantas</label>
+      <button type="button" id="bFit">Vista inicial</button>
+    </div>
+    <div class="fig" id="v3"><canvas id="c3" tabindex="0" aria-label="Modelo 3D del edificio. Arrastra para girar, rueda para acercar, Mayús o botón derecho para desplazar."></canvas><div id="v3msg"></div>
+      <div class="legend" id="leg" hidden><b>Aprovechamiento</b><i></i><span><span>0</span><span>0,5</span><span>0,8</span><span>1,0</span><span>&gt;1</span></span></div></div>
+    <p class="note" id="pick">Arrastra para girar, rueda o pellizco para acercar, Mayús + arrastre o botón derecho para desplazar. Pulsa una pieza para ver sus datos.</p>
+    <div class="sum" id="bSum"></div>
+    <div class="warn" id="bWarn"></div>
+  </div>
+  <div class="band two">
+    <div class="panel">
+      <h2>Edificio</h2>
+      <fieldset><legend>Plantas y muros</legend><div class="grid">
+        <label class="f">Plantas<div><select id="b-n" data-k="bld.n" data-num><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></div></label>
+        <label class="f">Altura de muro<div><input id="b-H" data-k="bld.H" type="number" step="10" min="2000"><i>mm</i></div></label>
+        <label class="f">Modulación<div><select id="b-s" data-k="bld.s" data-num><option value="300">300</option><option value="400">400</option><option value="600">600</option></select><i>mm</i></div></label>
+        <label class="f">Filas de bloqueo<div><select id="b-rows" data-k="bld.rows" data-num><option value="0">Ninguna</option><option value="1">1</option><option value="2">2</option></select></div></label>
+        <label class="f wide">Montante<div><select id="b-stud" data-k="bld.stud" class="pC"></select></div></label>
+        <label class="f wide">Solera y canal<div><select id="b-track" data-k="bld.track" class="pU"></select></div></label>
+        <label class="f wide">Dintel<div><select id="b-head" data-k="bld.head" class="pC"></select></div></label>
+      </div></fieldset>
+      <fieldset><legend>Forjados y cubierta</legend><div class="grid">
+        <label class="f wide">Vigueta<div><select id="b-jp" data-k="bld.jp" class="pC"></select></div></label>
+        <label class="f">Dirección de la luz<div><select id="b-jdir" data-k="bld.jdir"><option value="y">Eje y</option><option value="x">Eje x</option></select></div></label>
+        <label class="f">Separación<div><select id="b-js" data-k="bld.js" data-num><option value="300">300</option><option value="400">400</option><option value="600">600</option></select><i>mm</i></div></label>
+        <label class="f">Forjado G<div><input id="b-Gf" data-k="bld.Gf" type="number" step="0.1" min="0"><i>kN/m²</i></div></label>
+        <label class="f">Forjado Q<div><input id="b-Qf" data-k="bld.Qf" type="number" step="0.1" min="0"><i>kN/m²</i></div></label>
+        <label class="f">Cubierta G<div><input id="b-Gr" data-k="bld.Gr" type="number" step="0.1" min="0"><i>kN/m²</i></div></label>
+        <label class="f">Mantenimiento<div><input id="b-Qr" data-k="bld.Qr" type="number" step="0.1" min="0"><i>kN/m²</i></div></label>
+        <label class="f">Nieve<div><input id="b-Sr" data-k="bld.Sr" type="number" step="0.1" min="0"><i>kN/m²</i></div></label>
+      </div></fieldset>
+      <div class="btns"><button type="button" class="pri" id="bOpt">Optimizar perfiles</button><button type="button" id="bHouse">Vivienda 10 × 8 m</button><button type="button" id="bBox">Caja 6 × 4 m</button></div>
+      <h3>Muros (ejes, mm)</h3>
+      <div class="scroll"><table id="walls"></table></div>
+      <div class="btns"><button type="button" id="bAddWall">Añadir muro</button></div>
+      <h3 id="bopsTitle">Huecos</h3>
+      <div class="scroll"><table id="bops"></table></div>
+      <div class="btns"><button type="button" id="bAddV">Añadir ventana</button><button type="button" id="bAddP">Añadir puerta</button></div>
+      <p class="note">x se mide sobre el eje del muro desde su primer extremo. En las esquinas pasa el muro de número menor y el otro acomete. Material, viento, número de perfiles del dintel y criterios de flecha se toman de la pestaña Cálculo.</p>
+    </div>
+    <div>
+      <h2>Planta</h2>
+      <div class="fig" id="planFig"><svg id="planSvg" role="img" aria-label="Planta de muros con viguetas"></svg></div>
+      <p class="note">Pulsa un muro para editar sus huecos. Líneas finas: viguetas del forjado.</p>
+      <h3>Muros por planta (aprovechamiento)</h3>
+      <div class="scroll"><table id="bChk"></table></div>
+      <h3>Forjados y cubierta</h3>
+      <div class="scroll"><table id="bLev"></table></div>
+      <h3>Despiece del edificio</h3>
+      <div class="scroll"><table id="bBom"></table></div>
+      <p class="note" id="bStorey"></p>
+      <p class="note">Bajada de cargas por ancho tributario: cada muro recibe la mitad de las luces de las viguetas que apoyan en él, en todas las plantas superiores, más el peso propio de los muros de encima. Viento solo en muros de fachada. No se comprueban el arriostramiento horizontal (cruces de San Andrés o placas), los anclajes ni las uniones.</p>
+    </div>
+  </div>
+</section>
+
 <section class="view" id="v-perfiles">
   <div class="band two">
     <div>
@@ -237,5 +317,7 @@ dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 </main>
 <script src="engine.js"></script>
 <script src="app.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="building.js"></script>
 </body>
 </html>
